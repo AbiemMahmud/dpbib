@@ -3,7 +3,6 @@ package io
 import (
 	"dafpus-bib/core"
 	dp_errors "dafpus-bib/errors"
-	"dafpus-bib/utils"
 	"fmt"
 	"os"
 )
@@ -19,6 +18,7 @@ const (
 
 func GetFlag() (Flags, error) {
 	arg_len := len(os.Args)
+	// No args case
 	if arg_len < 2 {
 		return 0, dp_errors.INPUT_ERROR
 	}
@@ -31,14 +31,25 @@ func GetFlag() (Flags, error) {
 	case "-h":
 		return SHOW_HELP, nil
 	default:
+		// default flag, directly read from command
 		return READ_COMMAND, nil
 	}
 }
 
-func ReadCommand() {
+func ReadCommand() (err error) {
 	raw := os.Args[1]
-	bib := core.Process(raw)
-	utils.PrintResult(bib)
+	fmt.Println("Processing the input...")
+	bib, err := core.Process(raw)
+	if err != nil {
+		return
+	}
+	fmt.Println("Write to file...")
+	err = WriteToFile(bib)
+	if err != nil {
+		return
+	}
+	fmt.Println("Write successfully")
+	return
 }
 
 func ShowHelp() {

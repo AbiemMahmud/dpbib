@@ -10,12 +10,7 @@ func MainCut(s string) (first, second string, found bool) {
 	}
 
 	first, second, found = strings.Cut(s, ") .")
-	if found {
-		return
-	} else {
-		found = false
-		return
-	}
+	return
 }
 
 /* Trimming the trailing <space>, <period>, <parenthesis>, and <ampersand>

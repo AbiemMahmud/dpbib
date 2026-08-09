@@ -1,7 +1,7 @@
 package core
 
 import (
-	"log"
+	"dafpus-bib/errors"
 	"regexp"
 	"strconv"
 	"strings"
@@ -25,17 +25,13 @@ type BibObject struct {
 	Page    Page
 }
 
-var (
-	FORMAT_ERR = "Incorrect Format"
-)
-
-func Process(s string) BibObject {
-	var bib BibObject
+func Process(s string) (bib BibObject, err error) {
 	var first, second string
 
 	first, second, found := MainCut(s)
 	if !found {
-		log.Fatal(FORMAT_ERR)
+		err = errors.FORMAT_ERR
+		return
 	}
 
 	first = TrimString(first)
@@ -43,12 +39,12 @@ func Process(s string) BibObject {
 
 	authors, year, err := DoFirst(first)
 	if err != nil {
-		log.Fatal(err)
+		return
 	}
 
 	title, journal, volume, number, page, err := DoSecond(second)
 	if err != nil {
-		log.Fatal(err)
+		return
 	}
 
 	bib = BibObject{
@@ -61,7 +57,7 @@ func Process(s string) BibObject {
 		Page:    page,
 	}
 
-	return bib
+	return
 }
 
 /* Extract the Authors and Year from the first half of the cut */
@@ -71,7 +67,7 @@ func DoFirst(s string) (authors []Author, year uint16, err error) {
 
 	// Diawali Nama belakang, diikuti <koma> dan/atau whitespace
 	// kemudian Inisial dan titik
-	authorsPattern := regexp.MustCompile(`[A-Z][A-Za-z]+,\s*([A-Z]\.)*`)
+	authorsPattern := regexp.MustCompile(`[A-Z][^,]+,\s?([A-Z]\.\s?)*`)
 
 	// Capture 4 digit number
 	yearPattern := regexp.MustCompile(`\d{4}`)
@@ -92,38 +88,54 @@ func DoFirst(s string) (authors []Author, year uint16, err error) {
 
 	year64, err := strconv.Atoi(yearString)
 	if err != nil {
-		return authors, 0, err
+		err = errors.NewError(errors.CONVERSION_ERROR, err)
+		return
 	}
 
-	return authors, uint16(year64), nil
+	year = uint16(year64)
+	return
 }
 
 func DoSecond(s string) (title, journal string, volume, number uint16, page Page, err error) {
 	splitted := strings.Split(s, ".")
-	title = TrimString(splitted[0])
-	journal_info := TrimString(splitted[1])
 	// Split Result:
 	// title: Penerapan Model Problem Based Learning untuk Meningkatkan Kemampuan Berpikir Kritis siswa Sekolah Dasar.
 	// journal_info: Jurnal Basicedu, 7(1), 224–230.
 
-	journal_info = strings.ReplaceAll(journal_info, "–", "-")
+	title = TrimString(splitted[0])
+	journal_info := TrimString(splitted[1])
 
-	journalPattern := regexp.MustCompile(`(.*\w)\s*,`)
-	volumePattern := regexp.MustCompile(`(\d+)\(\d+\)`)
-	numberPattern := regexp.MustCompile(`\d+\((\d+)\)`)
+	journal_info = strings.ReplaceAll(journal_info, "–", "-") // replace in case of using different hyphen
 
-	journal = journalPattern.FindStringSubmatch(journal_info)[1]
-	volumeString := volumePattern.FindStringSubmatch(journal_info)[1]
-	numberString := numberPattern.FindStringSubmatch(journal_info)[1]
+	journalPattern := regexp.MustCompile(`\s*([^,]*)`)
+	volNumPattern := regexp.MustCompile(`(\d+)\((\d+)\)`)
+
+	// FindStringSubmatch => capture group (pattern inside parenthesis) is included as element
+	journal_match := journalPattern.FindStringSubmatch(journal_info)
+	if len(journal_match) < 2 {
+		err = errors.FORMAT_ERR
+		return
+	}
+
+	vol_and_num_match := volNumPattern.FindStringSubmatch(journal_info)
+	if len(vol_and_num_match) < 3 {
+		err = errors.FORMAT_ERR
+		return
+	}
+	journal = journal_match[1]
+	volumeString := vol_and_num_match[1]
+	numberString := vol_and_num_match[2]
 
 	volume64, err := strconv.Atoi(volumeString)
 	if err != nil {
+		err = errors.NewError(errors.CONVERSION_ERROR, err)
 		return
 	}
 	volume = uint16(volume64)
 
 	number64, err := strconv.Atoi(numberString)
 	if err != nil {
+		err = errors.NewError(errors.CONVERSION_ERROR, err)
 		return
 	}
 	number = uint16(number64)
@@ -136,30 +148,42 @@ func DoSecond(s string) (title, journal string, volume, number uint16, page Page
 	return title, journal, volume, number, page, nil
 }
 
+/* Transform pages string, into page object */
 func ExtractPages(journal_info string) (page Page, err error) {
 	var fp, lp int
 	if strings.Contains(journal_info, "-") {
 		pagesPattern := regexp.MustCompile(`(\d+)-(\d+)`)
 		pages := pagesPattern.FindStringSubmatch(journal_info)
+		if len(pages) < 3 {
+			err = errors.FORMAT_ERR
+			return
+		}
 
 		fp, err = strconv.Atoi(pages[1])
 		if err != nil {
+			errors.NewError(errors.CONVERSION_ERROR, err)
 			return
 		}
 		lp, err = strconv.Atoi(pages[2])
 		if err != nil {
+			errors.NewError(errors.CONVERSION_ERROR, err)
 			return
 		}
 		page = Page{
 			FirstPage: uint16(fp),
 			LastPage:  uint16(lp),
 		}
-	} else {
-		pagesPattern := regexp.MustCompile(`(\d+)\.`)
-		pages := pagesPattern.FindStringSubmatch(journal_info)[1]
+	} else { // in case of only one page long
+		pagesPattern := regexp.MustCompile(`(\d+)\.*$`)
+		pages := pagesPattern.FindStringSubmatch(journal_info)
+		if len(pages) < 2 {
+			err = errors.FORMAT_ERR
+			return
+		}
 
-		fp, err = strconv.Atoi(pages)
+		fp, err = strconv.Atoi(pages[1])
 		if err != nil {
+			errors.NewError(errors.CONVERSION_ERROR, err)
 			return
 		}
 		page = Page{

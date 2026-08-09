@@ -11,6 +11,12 @@ func PrintSlice(v ...any) {
 	}
 }
 
+func PrintError(e error) {
+	fmt.Println("----- ERROR -----")
+	fmt.Println(e.Error())
+	fmt.Println("-----------------")
+}
+
 func PrintResult(bib core.BibObject) {
 	fmt.Printf("Authors: %v\nJournal: %v\nNumber: %v\nFirstPage: %v\nLastPage: %v\nTitle: %v\nVolume: %v\nYear: %v\n",
 		bib.Authors,
