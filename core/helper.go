@@ -3,7 +3,7 @@ package core
 import "strings"
 
 /* Cut the string into First and Second half, separated by ")." */
-func MainCut(s string) (first, second string, found bool) {
+func mainCut(s string) (first, second string, found bool) {
 	first, second, found = strings.Cut(s, ").")
 	if found {
 		return
@@ -15,23 +15,23 @@ func MainCut(s string) (first, second string, found bool) {
 
 /* Trimming the trailing <space>, <period>, <parenthesis>, and <ampersand>
  */
-func TrimString(s string) string {
+func trimString(s string) string {
 	return strings.Trim(s, " .()&")
 }
 
-func TrimSpace(s string) string {
+func trimSpace(s string) string {
 	return strings.Trim(s, " ")
 }
 
 /* Transform author string into Author type struct */
-func TransformAuthor(author string) Author {
+func transformAuthor(author string) Author {
 	fCut, sCut, _ := strings.Cut(author, ",")
 	var fname, lname string
 	if sCut != " " { // author has first and last name
-		fname = TrimSpace(sCut)
-		lname = TrimSpace(fCut)
+		fname = trimSpace(sCut)
+		lname = trimSpace(fCut)
 	} else { // author only has first name
-		fname = TrimSpace(fCut)
+		fname = trimSpace(fCut)
 	}
 	return Author{
 		FirstName: fname,

@@ -25,7 +25,8 @@ go run . -h
 go run . "Audi, K., ..."
 ```
 
-4. Program akan otomatis membuat \*.bib file di dalam folder ./bibs yang bisa diekspor ke reference manager
+4. Untuk fungsi membaca file, program akan membaca setiap baris sebagai satu input, pastikan tulis setiap input ke dalam satu baris
+5. Program akan otomatis membuat \*.bib file di dalam folder ./bibs yang bisa diekspor ke reference manager
 
 # Perhatian
 
@@ -35,3 +36,4 @@ go run . "Audi, K., ..."
 - Program hanya menerima format standar APA, contohnya:
   Adiyanto, A., & Febrianto, R. (2020). Authentication Of Transaction Process In E-marketplace Based On Blockchaintechnology. Aptisi Transactions On Technopreneurship (ATT), 2(1), 68-74.
 - Beberapa edge case belum sepenuhnya tercover
+- !! Please report the bug if you encounter one !!

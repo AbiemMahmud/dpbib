@@ -1,29 +1,114 @@
 package main
 
 import (
-	dp_io "dafpus-bib/io"
+	"bufio"
+	"dafpus-bib/core"
+	"dafpus-bib/io"
 	"dafpus-bib/utils"
 	"fmt"
+	"os"
+	"strings"
 )
 
-func main() {
-	// Get flag
-	flag, err := dp_io.GetFlag()
+/* Handler menyimpan segala yang dibutuhkan, dari input, output, dan parser */
+type Handler struct {
+	input  io.InputService
+	parser core.BibParser
+	output io.OutputService
+}
+
+/* Contructor handler */
+func NewHandler() *Handler {
+	parser := core.NewParser()
+	input := io.NewInputService()
+	output := io.NewOutputService()
+
+	err := input.GetError()
 	if err != nil {
-		utils.PrintError(err)
-		return
+		utils.PrintFatal(err)
 	}
 
+	return &Handler{
+		parser: parser,
+		input:  input,
+		output: output,
+	}
+}
+
+func main() {
+	// Handle sebagai truth source
+	handler := NewHandler()
+
+	flag := handler.input.GetFlag()
+
 	switch flag {
-	case dp_io.READ_COMMAND:
-		err = dp_io.ReadCommand()
-		if err != nil {
-			utils.PrintError(err)
+	case io.READ_COMMAND:
+		handler.readFromCommand()
+	case io.READ_FILE:
+		handler.readFromFile()
+	case io.SHOW_HELP:
+		io.ShowHelp()
+	}
+}
+
+/* Membaca input dari command */
+func (h *Handler) readFromCommand() {
+	raw := h.input.GetInput()
+
+	fmt.Println("Parsing...")
+	bib, err := h.parser.ParseBib(raw)
+	if err != nil {
+		utils.PrintFatal(err)
+	}
+
+	fmt.Println("Parsing berhasil...")
+	err = h.output.WriteToFile(bib)
+	if err != nil {
+		utils.PrintFatal(err)
+	}
+	fmt.Printf("File berhasil dibuat...\nLokasi file: %s", h.output.GetFilePath())
+}
+
+/* Membaca input berupa text file */
+func (h *Handler) readFromFile() {
+	file, err := os.Open(h.input.GetFilename())
+	if err != nil {
+		utils.PrintFatal(err)
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	// Loop setiap baris
+	line := 0  // melacak baris
+	count := 0 // melacak operasi yang berhasil
+	for scanner.Scan() {
+		line++
+		raw := strings.Trim(scanner.Text(), " ")
+		// Skip baris kosong
+		if raw == "" {
+			continue
 		}
-	case dp_io.READ_FILE:
-		fmt.Print("Read from file")
-	case dp_io.SHOW_HELP:
-		dp_io.ShowHelp()
+
+		bib, err := h.parser.ParseBib(raw)
+		if err != nil {
+			fmt.Printf("Error saat parsing dari baris %d: %s\n", line, err.Error())
+			continue
+		}
+
+		err = h.output.WriteToFile(bib)
+		if err != nil {
+			fmt.Printf("Error saat menyimpan file dari baris %d: %s\n", line, err.Error())
+			continue
+		}
+
+		count++
+		fmt.Printf("%d file berhasil disimpan...\n", count)
+	}
+
+	fmt.Println("\nFile berhasil disimpan: ", h.output.GetPath())
+
+	if scanner.Err() != nil {
+		utils.PrintFatal(scanner.Err())
 	}
 }
 

@@ -12,7 +12,8 @@ func NewError(e Error, err error) Error {
 }
 
 const (
-	FORMAT_ERR         = Error("Invalid Formatting.\n\tStandard APA format: <authors>.(<year>).<title>.<journal>,<volume>(<number>),<pages>.")
+	FORMAT_ERR2        = Error("Invalid Formatting.\n\tStandard APA format: <authors>.(<year>).<title>.<journal>,<volume>(<number>),<pages>.")
+	FORMAT_ERR         = Error("Invalid Formatting.")
 	INVALID_FLAG_ERROR = Error("INVALID FLAG.\n\tdpbib -h to show help")
 	INPUT_ERROR        = Error("INPUT ERROR.\n\tdpbib -h to show help")
 	WRITE_FILE_FAILED  = Error("Failed to write file.")

@@ -3,6 +3,7 @@ package utils
 import (
 	"dafpus-bib/core"
 	"fmt"
+	"os"
 )
 
 func PrintSlice(v ...any) {
@@ -11,10 +12,12 @@ func PrintSlice(v ...any) {
 	}
 }
 
-func PrintError(e error) {
+/* Mencetak pesan error, kemudian terminasi program*/
+func PrintFatal(e error) {
 	fmt.Println("----- ERROR -----")
 	fmt.Println(e.Error())
 	fmt.Println("-----------------")
+	os.Exit(1)
 }
 
 func PrintResult(bib core.BibObject) {

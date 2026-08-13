@@ -7,6 +7,7 @@ import (
 	"strings"
 )
 
+/* Object struct */
 type Author struct {
 	FirstName string
 	LastName  string
@@ -25,24 +26,36 @@ type BibObject struct {
 	Page    Page
 }
 
-func Process(s string) (bib BibObject, err error) {
+/* Parser object */
+type parser struct {
+	bibParser BibParser
+}
+type BibParser interface {
+	ParseBib(s string) (bib BibObject, err error)
+}
+
+func NewParser() BibParser {
+	return &parser{}
+}
+
+func (p *parser) ParseBib(s string) (bib BibObject, err error) {
 	var first, second string
 
-	first, second, found := MainCut(s)
+	first, second, found := mainCut(s)
 	if !found {
 		err = errors.FORMAT_ERR
 		return
 	}
 
-	first = TrimString(first)
-	second = TrimString(second)
+	first = trimString(first)
+	second = trimString(second)
 
-	authors, year, err := DoFirst(first)
+	authors, year, err := parseFirstHalf(first)
 	if err != nil {
 		return
 	}
 
-	title, journal, volume, number, page, err := DoSecond(second)
+	title, journal, volume, number, page, err := parseSecondHalf(second)
 	if err != nil {
 		return
 	}
@@ -60,9 +73,11 @@ func Process(s string) (bib BibObject, err error) {
 	return
 }
 
-/* Extract the Authors and Year from the first half of the cut */
-func DoFirst(s string) (authors []Author, year uint16, err error) {
-	// Rahmadana, J., Khawani, A., & Roza, M. (2023).
+/* Parsing Authors dan Year dari cut pertama */
+func parseFirstHalf(s string) (authors []Author, year uint16, err error) {
+	// s: Rahmadana, J., Khawani, A., & Roza, M. (2023).
+
+	// Stripping (&) from string
 	stripAmp := regexp.MustCompile(`&\s*`)
 
 	// Diawali Nama belakang, diikuti <koma> dan/atau whitespace
@@ -82,7 +97,7 @@ func DoFirst(s string) (authors []Author, year uint16, err error) {
 	// Roza, M.
 
 	for _, author := range authorList {
-		transformed := TransformAuthor(author)
+		transformed := transformAuthor(author)
 		authors = append(authors, transformed)
 	}
 
@@ -96,19 +111,20 @@ func DoFirst(s string) (authors []Author, year uint16, err error) {
 	return
 }
 
-func DoSecond(s string) (title, journal string, volume, number uint16, page Page, err error) {
+/* Parsing dari cut yang kedua*/
+func parseSecondHalf(s string) (title, journal string, volume, number uint16, page Page, err error) {
 	splitted := strings.Split(s, ".")
 	// Split Result:
 	// title: Penerapan Model Problem Based Learning untuk Meningkatkan Kemampuan Berpikir Kritis siswa Sekolah Dasar.
 	// journal_info: Jurnal Basicedu, 7(1), 224–230.
 
-	title = TrimString(splitted[0])
-	journal_info := TrimString(splitted[1])
+	title = trimString(splitted[0])
+	journal_info := trimString(splitted[1])
 
-	journal_info = strings.ReplaceAll(journal_info, "–", "-") // replace in case of using different hyphen
+	journal_info = strings.ReplaceAll(journal_info, "–", "-") // Mengganti dengan simbol yang umum
 
 	journalPattern := regexp.MustCompile(`\s*([^,]*)`)
-	volNumPattern := regexp.MustCompile(`(\d+)\((\d+)\)`)
+	volNumPattern := regexp.MustCompile(`(\d+)\((\d+)\)`) // memiliki 2 capture group
 
 	// FindStringSubmatch => capture group (pattern inside parenthesis) is included as element
 	journal_match := journalPattern.FindStringSubmatch(journal_info)
@@ -140,7 +156,7 @@ func DoSecond(s string) (title, journal string, volume, number uint16, page Page
 	}
 	number = uint16(number64)
 
-	page, err = ExtractPages(journal_info)
+	page, err = parsePages(journal_info)
 	if err != nil {
 		return
 	}
@@ -148,8 +164,8 @@ func DoSecond(s string) (title, journal string, volume, number uint16, page Page
 	return title, journal, volume, number, page, nil
 }
 
-/* Transform pages string, into page object */
-func ExtractPages(journal_info string) (page Page, err error) {
+/* Transformasi halaman dari bentuk string menjadi struct page*/
+func parsePages(journal_info string) (page Page, err error) {
 	var fp, lp int
 	if strings.Contains(journal_info, "-") {
 		pagesPattern := regexp.MustCompile(`(\d+)-(\d+)`)
@@ -173,7 +189,7 @@ func ExtractPages(journal_info string) (page Page, err error) {
 			FirstPage: uint16(fp),
 			LastPage:  uint16(lp),
 		}
-	} else { // in case of only one page long
+	} else { // Untuk kasus satu halaman
 		pagesPattern := regexp.MustCompile(`(\d+)\.*$`)
 		pages := pagesPattern.FindStringSubmatch(journal_info)
 		if len(pages) < 2 {
