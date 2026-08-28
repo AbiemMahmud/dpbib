@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 )
 
 /* Handler menyimpan segala yang dibutuhkan, dari input, output, dan parser */
@@ -71,6 +72,8 @@ func (h *Handler) readFromCommand() {
 
 /* Membaca input berupa text file */
 func (h *Handler) readFromFile() {
+	var wg sync.WaitGroup
+
 	file, err := os.Open(h.input.GetFilename())
 	if err != nil {
 		utils.PrintFatal(err)
@@ -82,29 +85,39 @@ func (h *Handler) readFromFile() {
 	line := 0  // melacak baris
 	count := 0 // melacak operasi yang berhasil
 	for scanner.Scan() {
+		var bib core.BibObject
+		var err error
+
 		line++
 		raw := strings.Trim(scanner.Text(), " ")
+
 		// Skip baris kosong
 		if raw == "" {
 			continue
 		}
 
-		bib, err := h.parser.ParseBib(raw)
-		if err != nil {
-			fmt.Printf("Error saat parsing dari baris %d: %s\n", line, err.Error())
-			continue
-		}
+		wg.Add(1)
+		go func(s string, l, c int) {
+			defer wg.Done()
+			bib, err = h.parser.ParseBib(s)
 
-		err = h.output.WriteToFile(bib)
-		if err != nil {
-			fmt.Printf("Error saat menyimpan file dari baris %d: %s\n", line, err.Error())
-			continue
-		}
+			if err != nil {
+				fmt.Printf("Error saat parsing dari baris %d: %s\n", l, err.Error())
+				return
+			}
 
-		count++
-		fmt.Printf("%d file berhasil disimpan...\n", count)
+			err = h.output.WriteToFile(bib)
+			if err != nil {
+				fmt.Printf("Error saat menyimpan file dari baris %d: %s\n", l, err.Error())
+				return
+			}
+			count++
+		}(raw, line, count)
 	}
 
+	wg.Wait()
+
+	fmt.Printf("%d file berhasil disimpan...\n", count)
 	fmt.Println("\nFile berhasil disimpan: ", h.output.GetPath())
 
 	if scanner.Err() != nil {
